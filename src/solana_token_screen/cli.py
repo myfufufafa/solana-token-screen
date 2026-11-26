@@ -1,0 +1,80 @@
+"""CLI: screen one Solana token mint. Read-only, no keys, no transactions.
+
+Usage:
+    python -m solana_token_screen.cli <MINT>
+    python -m solana_token_screen.cli <MINT> --json
+    python -m solana_token_screen.cli <MINT> --rpc-url https://...
+
+Exit code is always 0 on a completed screen (even for RED); 2 on usage
+errors, 1 when the screen itself could not run at all.
+"""
+
+from __future__ import annotations
+
+import argparse
+import sys
+import time
+
+from . import __version__
+from .constants import DEFAULT_RPC_URL
+from .report import format_json, format_text
+from .scoring import analyze
+from .sources import (
+    fetch_mint_info,
+    fetch_pair_stats,
+    fetch_rugcheck,
+    fetch_top_holders,
+    top_holders_pct,
+)
+
+
+def screen(mint: str, rpc_url: str = DEFAULT_RPC_URL) -> dict:
+    """Fetch all three sources and score. Never raises for missing data."""
+    mint_info = fetch_mint_info(mint, rpc_url)
+    rugcheck, rugcheck_raw = fetch_rugcheck(mint)
+    pair_stats = fetch_pair_stats(mint)
+    holders_pct = None
+    if mint_info is not None:
+        try:
+            supply_ui = mint_info["supply"] / (10 ** (mint_info["decimals"] or 0))
+            holders_pct = top_holders_pct(fetch_top_holders(mint, rpc_url),
+                                          supply_ui)
+        except Exception:
+            holders_pct = None
+    return analyze(mint, mint_info, rugcheck, rugcheck_raw,
+                   pair_stats, holders_pct)
+
+
+def main(argv: list[str] | None = None) -> int:
+    parser = argparse.ArgumentParser(
+        prog="solana-token-screen",
+        description="Read-only security screen for a Solana token mint.")
+    parser.add_argument("mint", help="token mint address")
+    parser.add_argument("--rpc-url", default=DEFAULT_RPC_URL,
+                        help="Solana JSON-RPC endpoint "
+                             f"(default: {DEFAULT_RPC_URL})")
+    parser.add_argument("--json", action="store_true",
+                        help="print the machine-readable JSON report")
+    parser.add_argument("--version", action="version",
+                        version=f"%(prog)s {__version__}")
+    args = parser.parse_args(argv)
+
+    stamp = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime())
+    try:
+        report = screen(args.mint, args.rpc_url)
+    except Exception as exc:  # noqa: BLE001 - screen must not crash
+        print(f"screen failed: {exc}", file=sys.stderr)
+        return 1
+    if args.json:
+        print(format_json(report))
+    else:
+        print(f"SOLANA TOKEN SECURITY SCREEN — {stamp}")
+        print("Sources: Solana RPC + Dexscreener + RugCheck (free, no key).")
+        print("GREEN = worth further analysis, NOT a safety guarantee "
+              "and NOT a buy signal.")
+        print(format_text(report))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
