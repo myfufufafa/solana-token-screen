@@ -12,7 +12,7 @@ Design rules (from the screening spec):
   a buy signal.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 from .scoring import analyze
 from .report import format_text

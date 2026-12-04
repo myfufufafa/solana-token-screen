@@ -82,6 +82,45 @@ python -m unittest discover -s tests -v
 
 All tests use fixtures — no network access.
 
+## Security notes
+
+All fetching goes through `src/solana_token_screen/fetch.py`, hardened
+against server-side request forgery (SSRF) following the patterns of
+`elementalsouls/Claude-BugHunter` (MIT), skill `hunt-ssrf` (15 public
+reports: cloud-metadata SSRF, DNS rebinding, redirect-chain bypass):
+
+- **Host allowlist** — the fixed APIs are only fetched from
+  `api.mainnet-beta.solana.com`, `api.rugcheck.xyz`,
+  `api.dexscreener.com`. A custom `--rpc-url` host is allowed only as
+  an explicit operator choice, never from token data.
+- **HTTPS only, no credentials in URLs.**
+- **No encoded-IP tricks** — decimal (`2130706433`), hex
+  (`0x7f000001`), octal (`0177.0.0.1`) and short-form (`127.1`) hosts
+  are rejected before any DNS lookup.
+- **Resolved IPs must be public** — loopback, RFC1918, link-local
+  (`169.254.0.0/16`, the cloud metadata range), multicast and
+  documentation ranges fail closed; DNS failure fails closed too.
+  Exception: 198.18.0.0/15 (RFC 6598 benchmarking range), which some
+  egress proxies use to represent public hosts.
+- **Redirects are never followed** — a 3xx response is a failed fetch
+  on both the urllib and the curl path.
+
+Honest limitation: the DNS check happens *before* the fetch, and the
+fetch re-resolves the hostname, so a hostile DNS server could answer
+differently the second time (DNS rebinding / TOCTOU). Fully closing
+that needs IP pinning in a custom opener — out of scope for a
+read-only CLI; the rules above still block every static bypass.
+
+## Changelog
+
+- **0.2.0 (4 Dec 2026)** — SSRF-hardened fetching (see Security notes):
+  new `fetch.py` (host allowlist, HTTPS-only, public-IP check,
+  no redirects); `--rpc-url` still supported but must be HTTPS and
+  resolve to a public IP. 47 unit tests (20 new), all offline.
+- **0.1.0 (26 Nov 2026)** — initial release: mint/freeze authority,
+  Token-2022 extensions, holder concentration, insider networks,
+  liquidity, sellability proxy, 0–100 risk score + GREEN/YELLOW/RED.
+
 ## Methodology notes
 
 - Three independent sources (RPC + RugCheck + Dexscreener) are

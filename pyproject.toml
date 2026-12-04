@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "solana-token-screen"
-version = "0.1.0"
+version = "0.2.0"
 description = "Read-only security screen for Solana tokens: mint/freeze authority, Token-2022 extensions, holder concentration, insider networks, liquidity and sellability — with a 0-100 risk score and GREEN/YELLOW/RED verdict."
 readme = "README.md"
 license = { text = "MIT" }

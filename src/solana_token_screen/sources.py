@@ -2,18 +2,12 @@
 
 All three are free public APIs and need no API key. Every fetch returns
 ``None`` on failure instead of raising, so a missing source degrades to
-UNKNOWN in the report rather than crashing the screen. HTTP uses stdlib
-urllib first, with a curl fallback for endpoints (notably Dexscreener)
-that close stdlib-urllib connections outright.
+UNKNOWN in the report rather than crashing the screen. All fetching goes
+through ``fetch.get_json``, which enforces the SSRF rules (host
+allowlist, HTTPS only, public IPs only, no redirects).
 """
 
 from __future__ import annotations
-
-import http.client
-import json
-import subprocess
-import urllib.error
-import urllib.request
 
 from .constants import (
     DEFAULT_RPC_URL,
@@ -22,61 +16,24 @@ from .constants import (
     TOKEN_2022_PROGRAM,
     TOKEN_PROGRAM,
 )
+from .fetch import get_json, host_of
 
 TIMEOUT = 20
-
-
-def _curl_json(url: str, *, method: str = "GET", body: dict | None = None,
-               timeout: int = TIMEOUT) -> dict | None:
-    """curl fallback: some endpoints (Dexscreener) close stdlib-urllib
-    connections outright (HTTP/2-only / TLS fingerprinting) while curl
-    works fine. Returns None on any failure."""
-    cmd = ["curl", "-s", "--max-time", str(timeout), "-X", method,
-           "-H", "Content-Type: application/json",
-           "-H", "User-Agent: solana-token-screen/0.1.0"]
-    if body is not None:
-        cmd += ["-d", json.dumps(body)]
-    cmd.append(url)
-    try:
-        out = subprocess.run(cmd, capture_output=True, timeout=timeout + 5)
-    except (subprocess.SubprocessError, OSError):
-        return None
-    if out.returncode != 0 or not out.stdout:
-        return None
-    try:
-        payload = json.loads(out.stdout.decode("utf-8"))
-    except (ValueError, UnicodeDecodeError):
-        return None
-    return payload if isinstance(payload, dict) else None
-
-
-def get_json(url: str, *, method: str = "GET", body: dict | None = None,
-             timeout: int = TIMEOUT) -> dict | None:
-    """GET/POST JSON. Returns None on any network, HTTP or parse failure.
-
-    Tries stdlib urllib first, then falls back to curl (needed for
-    endpoints that reject stdlib HTTP clients).
-    """
-    data = json.dumps(body).encode() if body is not None else None
-    req = urllib.request.Request(url, data=data, method=method)
-    req.add_header("Content-Type", "application/json")
-    req.add_header("User-Agent", "solana-token-screen/0.1.0")
-    try:
-        with urllib.request.urlopen(req, timeout=timeout) as resp:
-            payload = json.loads(resp.read().decode("utf-8"))
-        return payload if isinstance(payload, dict) else None
-    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError,
-            ValueError, UnicodeDecodeError, http.client.HTTPException):
-        return _curl_json(url, method=method, body=body, timeout=timeout)
 
 
 # ---------------------------------------------------------------- RPC
 
 def rpc_post(rpc_url: str, method: str, params: list) -> dict | None:
-    """One Solana JSON-RPC call. Returns the ``result`` object or None."""
+    """One Solana JSON-RPC call. Returns the ``result`` object or None.
+
+    The RPC host is operator-supplied (``--rpc-url``), so it is passed
+    as ``extra_host`` — still HTTPS-only and still required to resolve
+    to a public IP (see ``fetch.validate_fetch_url``).
+    """
     payload = get_json(rpc_url, method="POST",
                        body={"jsonrpc": "2.0", "id": 1,
-                             "method": method, "params": params})
+                             "method": method, "params": params},
+                       extra_host=host_of(rpc_url))
     if not payload or payload.get("error"):
         return None
     return payload.get("result")
