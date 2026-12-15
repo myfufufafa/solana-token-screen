@@ -1,0 +1,94 @@
+{
+  "_note": "Fictional fixture output (tests/test_findings.py inputs), not a real token screen.",
+  "verdict": "RED",
+  "risk_score": 35,
+  "findings": [
+    {
+      "id": "dangerous-extension",
+      "severity": "critical",
+      "category": "contract",
+      "title": "dangerous extension(s): transferFeeConfig",
+      "points": 0,
+      "auto_reject": true,
+      "evidence": {
+        "source": "solana-rpc",
+        "observed": [
+          "transferFeeConfig"
+        ]
+      },
+      "verification": {
+        "status": "confirmed",
+        "detail": "RugCheck reports a 5% transfer fee, matching the on-chain transferFeeConfig"
+      }
+    },
+    {
+      "id": "transfer-fee",
+      "severity": "critical",
+      "category": "contract",
+      "title": "transfer fee 5% (hidden tax)",
+      "points": 0,
+      "auto_reject": true,
+      "evidence": {
+        "source": "rugcheck",
+        "observed": 5
+      },
+      "verification": {
+        "status": "confirmed",
+        "detail": "on-chain transferFeeConfig extension present"
+      }
+    },
+    {
+      "id": "holder-concentration-high",
+      "severity": "high",
+      "category": "holders",
+      "title": "concentrated holders 30%",
+      "points": 15,
+      "auto_reject": false,
+      "evidence": {
+        "source": "solana-rpc+rugcheck",
+        "observed": 30.0
+      },
+      "verification": {
+        "status": "contradicted",
+        "detail": "RPC 30.0% vs RugCheck 4.0% (diff 26.0pp) \u2014 scored on the RPC figure; disagreement kept, not averaged"
+      }
+    },
+    {
+      "id": "insider-network",
+      "severity": "high",
+      "category": "insiders",
+      "title": "insider network: 1 networks, 12 accounts",
+      "points": 20,
+      "auto_reject": false,
+      "evidence": {
+        "source": "rugcheck",
+        "observed": {
+          "networks": 1,
+          "accounts": 12
+        }
+      },
+      "verification": {
+        "status": "single-source",
+        "detail": ""
+      }
+    }
+  ],
+  "findings_summary": {
+    "total": 4,
+    "by_severity": {
+      "info": 0,
+      "low": 0,
+      "medium": 0,
+      "high": 2,
+      "critical": 2
+    },
+    "by_verification": {
+      "confirmed": 2,
+      "single-source": 1,
+      "contradicted": 1,
+      "unknown": 0
+    },
+    "auto_reject": 2,
+    "points": 35
+  }
+}

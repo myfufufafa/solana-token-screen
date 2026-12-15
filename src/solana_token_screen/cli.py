@@ -5,8 +5,10 @@ Usage:
     python -m solana_token_screen.cli <MINT> --json
     python -m solana_token_screen.cli <MINT> --rpc-url https://...
 
-Exit code is always 0 on a completed screen (even for RED); 2 on usage
-errors, 1 when the screen itself could not run at all.
+Exit code is 0 on a completed screen (even for RED), unless
+``--fail-on SEVERITY`` is given and a finding meets that severity —
+then 3, so pipelines can gate on findings without parsing text.
+2 on usage errors, 1 when the screen itself could not run at all.
 """
 
 from __future__ import annotations
@@ -17,6 +19,7 @@ import time
 
 from . import __version__
 from .constants import DEFAULT_RPC_URL
+from .findings import SEVERITIES, meets_threshold
 from .report import format_json, format_text
 from .scoring import analyze
 from .sources import (
@@ -55,6 +58,10 @@ def main(argv: list[str] | None = None) -> int:
                              f"(default: {DEFAULT_RPC_URL})")
     parser.add_argument("--json", action="store_true",
                         help="print the machine-readable JSON report")
+    parser.add_argument("--fail-on", choices=SEVERITIES, default=None,
+                        metavar="SEVERITY",
+                        help="exit 3 if any finding is at or above this "
+                             "severity (info|low|medium|high|critical)")
     parser.add_argument("--version", action="version",
                         version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
@@ -73,6 +80,11 @@ def main(argv: list[str] | None = None) -> int:
         print("GREEN = worth further analysis, NOT a safety guarantee "
               "and NOT a buy signal.")
         print(format_text(report))
+    if args.fail_on and meets_threshold(report.get("findings") or [],
+                                        args.fail_on):
+        print(f"gate: finding at or above {args.fail_on!r} severity",
+              file=sys.stderr)
+        return 3
     return 0
 
 

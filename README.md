@@ -56,6 +56,40 @@ pip install -e .
 solana-token-screen <MINT>
 solana-token-screen <MINT> --json
 solana-token-screen <MINT> --rpc-url https://api.mainnet-beta.solana.com
+solana-token-screen <MINT> --fail-on high   # exit 3 if any finding >= high
+```
+
+## Findings (machine-readable, two-stage verification)
+
+Every flag, auto-reject and UNKNOWN is also a structured finding in the
+JSON report (`findings` + `findings_summary`), so pipelines never parse
+human sentences:
+
+```json
+{"id": "transfer-fee", "severity": "critical", "category": "contract",
+ "title": "transfer fee 5% (hidden tax)", "points": 0, "auto_reject": true,
+ "evidence": {"source": "rugcheck", "observed": 5},
+ "verification": {"status": "confirmed",
+                  "detail": "on-chain transferFeeConfig extension present"}}
+```
+
+Verification is two-stage, following the audit discipline of Cloudflare's
+[`security-audit-skill`](https://github.com/cloudflare/security-audit-skill)
+(MIT; pattern rewritten here, no code adopted): stage 1 detects on one
+source, stage 2 corroborates against an independent source where one
+exists — transfer fee vs the on-chain `transferFeeConfig` extension,
+holder concentration RPC vs RugCheck. Status is `confirmed`,
+`contradicted` (sources disagree — surfaced with both figures, points
+kept, never averaged away), `single-source`, or `unknown` (data
+unreadable; core unknowns are critical severity). Finding points always
+sum to the scored contribution (RugCheck danger/warn caps are allocated
+across findings), counts in `findings_summary` are recomputed from the
+list, and the schema is validated fail-closed
+(`solana_token_screen.findings.validate_findings`). The human
+`auto_reject` / `flags` / UNKNOWN lists are derived from the findings,
+so text and JSON cannot drift. `--fail-on SEVERITY` turns this into a CI
+gate (exit 3). See [`examples/findings-sample.json`](examples/findings-sample.json)
+(fictional fixture output: 2 confirmed, 1 contradicted, 1 single-source).
 ```
 
 Example (USDC mint, for demo purposes only — a stablecoin is not a
@@ -113,6 +147,15 @@ read-only CLI; the rules above still block every static bypass.
 
 ## Changelog
 
+- **0.3.0 (15 Dec 2026)** — structured findings with two-stage
+  verification (see Findings above): new `findings.py` (canonical
+  schema, fail-closed validation, severity bands, recomputed summary,
+  threshold gate), scorer refactored so every rule emits a finding and
+  the legacy lists are derived from them, `--fail-on` CLI gate
+  (exit 3), findings section in the text report. Scores and verdicts
+  unchanged from 0.2.0; points that used to be added silently
+  (moderate concentration, thin liquidity, few holders) are now
+  visible findings. 68 unit tests (21 new), all offline.
 - **0.2.0 (4 Dec 2026)** — SSRF-hardened fetching (see Security notes):
   new `fetch.py` (host allowlist, HTTPS-only, public-IP check,
   no redirects); `--rpc-url` still supported but must be HTTPS and

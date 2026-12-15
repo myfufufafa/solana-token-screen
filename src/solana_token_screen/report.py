@@ -61,6 +61,19 @@ def format_text(r: dict) -> str:
     if r["unknown_secondary"]:
         lines.append("UNKNOWN (secondary): "
                      + "; ".join(r["unknown_secondary"]))
+    findings = r.get("findings") or []
+    if findings:
+        summary = r.get("findings_summary") or {}
+        by_sev = summary.get("by_severity") or {}
+        counts = ", ".join(f"{k} {by_sev[k]}" for k in
+                           ("critical", "high", "medium", "low", "info")
+                           if by_sev.get(k))
+        lines.append(f"FINDINGS ({len(findings)}: {counts}):")
+        for f in findings:
+            lines.append(
+                f"  [{f['severity'].upper()}] {f['id']} — {f['title']} "
+                f"(+{f['points']} pts, {f['evidence']['source']}, "
+                f"{f['verification']['status']})")
     lines.append(f"FINAL STATUS: {r['verdict']}")
     return "\n".join(lines)
 
