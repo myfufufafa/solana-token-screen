@@ -1,0 +1,51 @@
+{
+  "_note": "Fictional fixture report for --compare demo, not a real token screen.",
+  "auto_reject": [],
+  "findings": [
+    {
+      "auto_reject": false,
+      "category": "holders",
+      "evidence": {
+        "observed": 8,
+        "source": "rugcheck"
+      },
+      "id": "holder-concentration-moderate",
+      "points": 8,
+      "severity": "medium",
+      "title": "concentrated holders 18%",
+      "verification": {
+        "detail": "",
+        "status": "single-source"
+      }
+    }
+  ],
+  "findings_summary": {
+    "auto_reject": 0,
+    "by_severity": {
+      "critical": 0,
+      "high": 0,
+      "info": 0,
+      "low": 0,
+      "medium": 1
+    },
+    "by_verification": {
+      "confirmed": 0,
+      "contradicted": 0,
+      "single-source": 1,
+      "unknown": 0
+    },
+    "points": 8,
+    "total": 1
+  },
+  "flags": [
+    "concentrated holders 18%"
+  ],
+  "mcap": 120000,
+  "mint": "ExampleMint1111111111111111111111111111111",
+  "risk_score": 8,
+  "screened_at": "2026-12-14T02:00:00+00:00",
+  "total_holders": 210,
+  "unknown_core": [],
+  "unknown_secondary": [],
+  "verdict": "GREEN"
+}

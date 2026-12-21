@@ -1,0 +1,17 @@
+# Fictional fixture output: solana-token-screen --compare examples/compare-before.json examples/compare-after.json
+
+RE-SCREEN COMPARE — ExampleMint1111111111111111111111111111111
+SCREENED: 2026-12-14T02:00:00+00:00 -> 2026-12-21T02:00:00+00:00
+VERDICT: GREEN -> GREEN | RISK SCORE: 8 -> 35 (+27) | DIRECTION: worsened
+FINDINGS ADDED (2):
+  [HIGH] holder-concentration-high — concentrated holders 30% (+15 pts)
+  [HIGH] insider-network — insider network: 1 networks, 12 accounts (+20 pts)
+FINDINGS RESOLVED (1):
+  [MEDIUM] holder-concentration-moderate — concentrated holders 18% (+8 pts)
+FINDINGS CHANGED (0):
+  none
+FINDINGS UNCHANGED: 0
+METRICS:
+  mcap: 120000 -> 450000 (+330000)
+  total_holders: 210 -> 180 (-30)
+A better direction is not a safety guarantee and not a buy signal.

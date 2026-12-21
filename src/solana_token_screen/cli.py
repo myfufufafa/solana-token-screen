@@ -4,6 +4,7 @@ Usage:
     python -m solana_token_screen.cli <MINT>
     python -m solana_token_screen.cli <MINT> --json
     python -m solana_token_screen.cli <MINT> --rpc-url https://...
+    python -m solana_token_screen.cli --compare BEFORE.json AFTER.json
 
 Exit code is 0 on a completed screen (even for RED), unless
 ``--fail-on SEVERITY`` is given and a finding meets that severity —
@@ -16,8 +17,11 @@ from __future__ import annotations
 import argparse
 import sys
 import time
+from datetime import datetime, timezone
 
 from . import __version__
+from .compare import (compare_reports, format_compare_json,
+                      format_compare_text, load_report)
 from .constants import DEFAULT_RPC_URL
 from .findings import SEVERITIES, meets_threshold
 from .report import format_json, format_text
@@ -52,7 +56,15 @@ def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="solana-token-screen",
         description="Read-only security screen for a Solana token mint.")
-    parser.add_argument("mint", help="token mint address")
+    parser.add_argument("mint", nargs="?", default=None,
+                        help="token mint address (omit with --compare)")
+    parser.add_argument("--compare", nargs=2, metavar=("BEFORE", "AFTER"),
+                        default=None,
+                        help="diff two saved --json reports of the same "
+                             "mint (offline, no fetching)")
+    parser.add_argument("--compare-format", choices=("text", "json"),
+                        default="text",
+                        help="compare output format (default: text)")
     parser.add_argument("--rpc-url", default=DEFAULT_RPC_URL,
                         help="Solana JSON-RPC endpoint "
                              f"(default: {DEFAULT_RPC_URL})")
@@ -66,12 +78,29 @@ def main(argv: list[str] | None = None) -> int:
                         version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
 
+    if args.compare:
+        if args.mint:
+            parser.error("mint and --compare are mutually exclusive")
+        try:
+            diff = compare_reports(load_report(args.compare[0], "before"),
+                                   load_report(args.compare[1], "after"))
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(format_compare_json(diff) if args.compare_format == "json"
+              else format_compare_text(diff))
+        return 0
+    if not args.mint:
+        parser.error("mint is required unless --compare is given")
+
     stamp = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime())
     try:
         report = screen(args.mint, args.rpc_url)
     except Exception as exc:  # noqa: BLE001 - screen must not crash
         print(f"screen failed: {exc}", file=sys.stderr)
         return 1
+    report["screened_at"] = datetime.now(timezone.utc).isoformat(
+        timespec="seconds")
     if args.json:
         print(format_json(report))
     else:

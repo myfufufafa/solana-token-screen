@@ -57,6 +57,8 @@ solana-token-screen <MINT>
 solana-token-screen <MINT> --json
 solana-token-screen <MINT> --rpc-url https://api.mainnet-beta.solana.com
 solana-token-screen <MINT> --fail-on high   # exit 3 if any finding >= high
+solana-token-screen <MINT> --json > screen-1.json
+solana-token-screen --compare screen-1.json screen-2.json   # what changed?
 ```
 
 ## Findings (machine-readable, two-stage verification)
@@ -91,6 +93,34 @@ so text and JSON cannot drift. `--fail-on SEVERITY` turns this into a CI
 gate (exit 3). See [`examples/findings-sample.json`](examples/findings-sample.json)
 (fictional fixture output: 2 confirmed, 1 contradicted, 1 single-source).
 ```
+
+## Re-screen compare (what changed since last screen?)
+
+Save `--json` reports (each now carries a `screened_at` UTC timestamp)
+and diff two screens of the same mint, fully offline:
+
+```bash
+solana-token-screen --compare before.json after.json
+solana-token-screen --compare before.json after.json --compare-format json
+```
+
+The diff reports verdict + risk-score movement, findings added /
+resolved / changed (severity, points, verification status, evidence),
+auto-rejects added or resolved, and deltas for numeric metrics both
+screens recorded (mcap, holders, concentration, …). Direction is
+`improved` / `worsened` / `unchanged` / `mixed` — an auto-reject
+resolving while points rise is reported as `mixed`, never rounded to
+"improved". Provenance is fail-closed, following the receipt/audit
+discipline of [`HiveForensics-AI/knolo-core`](https://github.com/HiveForensics-AI/knolo-core)
+(Apache-2.0; pattern rewritten here, no code adopted — integrity
+verification proves a record is untampered, not that its claims are
+true): different mints are rejected, an "after" report older than the
+"before" report is rejected, and any report whose stored score,
+summary or legacy lists disagree with its findings list is rejected as
+drift instead of producing a confident-looking diff. Reports from
+before 0.3.0 (no findings) cannot be compared — re-screen with
+`--json`. See [`examples/compare-sample.txt`](examples/compare-sample.txt)
+(fictional fixture: score 8 → 35, direction `worsened`).
 
 Example (USDC mint, for demo purposes only — a stablecoin is not a
 screening target):
@@ -147,6 +177,13 @@ read-only CLI; the rules above still block every static bypass.
 
 ## Changelog
 
+- **0.4.0 (21 Dec 2026)** — re-screen compare (see above): new
+  `compare.py` (fail-closed report validation incl. drift detection,
+  same-mint + timestamp-order checks, findings added/resolved/changed,
+  honest `mixed` direction, metric deltas), `--compare` CLI (offline,
+  text/JSON), `screened_at` timestamp in JSON reports, fictional
+  before/after examples. Scores and verdicts unchanged. 84 unit tests
+  (16 new), all offline.
 - **0.3.0 (15 Dec 2026)** — structured findings with two-stage
   verification (see Findings above): new `findings.py` (canonical
   schema, fail-closed validation, severity bands, recomputed summary,
