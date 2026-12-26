@@ -1,0 +1,4 @@
+# Example batch file: one mint per line, # comments ok.
+# Replace with real mints. Duplicates are screened once.
+EPjFWdd5AufqSSqeM2qN1xzybapC8G4wEGGkZwyTDt1v  # USDC (demo only)
+So11111111111111111111111111111111111111112  # wrapped SOL (demo only)

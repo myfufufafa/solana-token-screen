@@ -49,7 +49,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-__version__ = "0.2.0"
+__version__ = "0.5.0"
 
 # The only hosts the two fixed APIs are ever fetched from.
 ALLOWED_HOSTS = frozenset({
@@ -59,7 +59,7 @@ ALLOWED_HOSTS = frozenset({
 })
 
 TIMEOUT = 20
-USER_AGENT = "solana-token-screen/0.2.0"
+USER_AGENT = "solana-token-screen/0.5.0"
 
 # Hostnames that are an IP address written in a non-dotted-quad form.
 # ipaddress.ip_address() rejects these, but the OS resolver may not, so

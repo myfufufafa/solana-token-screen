@@ -5,11 +5,15 @@ Usage:
     python -m solana_token_screen.cli <MINT> --json
     python -m solana_token_screen.cli <MINT> --rpc-url https://...
     python -m solana_token_screen.cli --compare BEFORE.json AFTER.json
+    python -m solana_token_screen.cli --batch mints.txt [--workers 2]
 
 Exit code is 0 on a completed screen (even for RED), unless
 ``--fail-on SEVERITY`` is given and a finding meets that severity —
 then 3, so pipelines can gate on findings without parsing text.
 2 on usage errors, 1 when the screen itself could not run at all.
+Batch mode: 3 when the gate trips on any mint, else 1 when any mint
+errored (partial coverage), else 0. The mint list is validated whole
+before the first fetch.
 """
 
 from __future__ import annotations
@@ -20,6 +24,8 @@ import time
 from datetime import datetime, timezone
 
 from . import __version__
+from .batch import (DEFAULT_WORKERS, MAX_WORKERS, format_batch_json,
+                    format_batch_text, parse_mint_list, run_batch)
 from .compare import (compare_reports, format_compare_json,
                       format_compare_text, load_report)
 from .constants import DEFAULT_RPC_URL
@@ -65,6 +71,16 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--compare-format", choices=("text", "json"),
                         default="text",
                         help="compare output format (default: text)")
+    parser.add_argument("--batch", metavar="FILE", default=None,
+                        help="screen every mint in FILE (one per line, "
+                             "# comments ok, max 50 unique)")
+    parser.add_argument("--batch-format", choices=("text", "json"),
+                        default="text",
+                        help="batch output format (default: text)")
+    parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
+                        help="batch concurrency, 1-"
+                             f"{MAX_WORKERS} (default: {DEFAULT_WORKERS}; "
+                             "bounded to protect the free upstream APIs)")
     parser.add_argument("--rpc-url", default=DEFAULT_RPC_URL,
                         help="Solana JSON-RPC endpoint "
                              f"(default: {DEFAULT_RPC_URL})")
@@ -78,6 +94,43 @@ def main(argv: list[str] | None = None) -> int:
                         version=f"%(prog)s {__version__}")
     args = parser.parse_args(argv)
 
+    if not 1 <= args.workers <= MAX_WORKERS:
+        parser.error(f"--workers must be between 1 and {MAX_WORKERS}")
+    if args.batch and (args.mint or args.compare):
+        parser.error("mint, --compare and --batch are mutually exclusive")
+    if args.batch:
+        try:
+            with open(args.batch, encoding="utf-8") as fh:
+                mints, duplicates = parse_mint_list(fh.read())
+        except OSError as exc:
+            print(f"error: cannot read batch file: {exc}",
+                  file=sys.stderr)
+            return 1
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+
+        def screen_one(mint: str) -> dict:
+            report = screen(mint, args.rpc_url)
+            report["screened_at"] = datetime.now(timezone.utc).isoformat(
+                timespec="seconds")
+            return report
+
+        try:
+            batch = run_batch(mints, screen_one, workers=args.workers,
+                              duplicates_skipped=duplicates)
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(format_batch_json(batch) if args.batch_format == "json"
+              else format_batch_text(batch))
+        if args.fail_on and any(
+                meets_threshold(entry.get("findings") or [], args.fail_on)
+                for entry in batch["results"] if "error" not in entry):
+            print(f"gate: finding at or above {args.fail_on!r} severity",
+                  file=sys.stderr)
+            return 3
+        return 1 if batch["summary"]["errors"] else 0
     if args.compare:
         if args.mint:
             parser.error("mint and --compare are mutually exclusive")
@@ -91,7 +144,8 @@ def main(argv: list[str] | None = None) -> int:
               else format_compare_text(diff))
         return 0
     if not args.mint:
-        parser.error("mint is required unless --compare is given")
+        parser.error("mint is required unless --compare or --batch "
+                     "is given")
 
     stamp = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime())
     try:

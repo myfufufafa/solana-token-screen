@@ -59,6 +59,8 @@ solana-token-screen <MINT> --rpc-url https://api.mainnet-beta.solana.com
 solana-token-screen <MINT> --fail-on high   # exit 3 if any finding >= high
 solana-token-screen <MINT> --json > screen-1.json
 solana-token-screen --compare screen-1.json screen-2.json   # what changed?
+solana-token-screen --batch mints.txt            # screen a watchlist
+solana-token-screen --batch mints.txt --batch-format json --fail-on high
 ```
 
 ## Findings (machine-readable, two-stage verification)
@@ -122,6 +124,38 @@ before 0.3.0 (no findings) cannot be compared — re-screen with
 `--json`. See [`examples/compare-sample.txt`](examples/compare-sample.txt)
 (fictional fixture: score 8 → 35, direction `worsened`).
 
+## Batch screening (watchlist)
+
+Screen a whole watchlist in one run — one mint per line, `#` comments
+allowed, at most 50 unique mints:
+
+```bash
+solana-token-screen --batch mints.txt [--workers 2] [--batch-format json]
+```
+
+Following the data-gateway discipline of
+[`HKUDS/Vibe-Trading`](https://github.com/HKUDS/Vibe-Trading) (MIT;
+pattern rewritten here, no code adopted — bounded concurrency and
+explicit coverage/freshness instead of silently partial data):
+
+- **Preflight first.** The whole list is validated (base58 mint shape)
+  before the first fetch; one bad line rejects the batch naming its
+  line number, instead of failing at mint 40 after 39 screens.
+- **Bounded concurrency.** `--workers` is 1–4 (default 2). The three
+  upstream APIs are free and rate-limited; unbounded fan-out would
+  429 them, and a 429 degrades a source to UNKNOWN — worse verdicts,
+  not just a slower run.
+- **Coverage is stated.** Duplicates are screened once and the skipped
+  count is reported; a mint whose screen fails is an explicit `ERROR`
+  entry in its input position (results always keep input order), and
+  the summary counts screened / GREEN / YELLOW / RED / errors /
+  auto-reject mints separately. Exit code: 3 if `--fail-on` trips on
+  any mint, else 1 if any mint errored (partial coverage), else 0.
+
+See [`examples/mints-sample.txt`](examples/mints-sample.txt) and
+[`examples/batch-sample.txt`](examples/batch-sample.txt) (fictional
+fixture output).
+
 Example (USDC mint, for demo purposes only — a stablecoin is not a
 screening target):
 
@@ -177,6 +211,14 @@ read-only CLI; the rules above still block every static bypass.
 
 ## Changelog
 
+- **0.5.0 (26 Dec 2026)** — batch screening (see above): new
+  `batch.py` (whole-list preflight with line numbers, duplicate
+  accounting, bounded concurrency 1–4 workers, per-mint error
+  isolation, input-order results, coverage summary), `--batch` CLI
+  (text/JSON, `--fail-on` gate across mints, exit 1 on partial
+  coverage), fictional batch examples. Also fixes the stale
+  `User-Agent` (still said 0.2.0). Scores and verdicts unchanged.
+  100 unit tests (16 new), all offline.
 - **0.4.0 (21 Dec 2026)** — re-screen compare (see above): new
   `compare.py` (fail-closed report validation incl. drift detection,
   same-mint + timestamp-order checks, findings added/resolved/changed,

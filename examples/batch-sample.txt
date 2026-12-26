@@ -1,0 +1,9 @@
+Fictional fixture output (not real tokens) — `solana-token-screen --batch mints.txt`:
+
+BATCH SCREEN — 3 mint(s), 1 duplicate(s) skipped
+  GREEN   AAAAAA…AAAA  ALPHA        score    12  auto-reject 0
+  RED     BBBBBB…BBBB  BRAVO        score    91  auto-reject 1
+  ERROR   CCCCCC…CCCC  example: RPC unreachable
+Summary: screened 2/3 (GREEN 1, YELLOW 0, RED 1), errors 1, auto-reject mints 1
+Highest risk: BBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBBB (RED 91)
+GREEN = worth further analysis, NOT a safety guarantee and NOT a buy signal.

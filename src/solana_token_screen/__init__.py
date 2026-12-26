@@ -12,13 +12,14 @@ Design rules (from the screening spec):
   a buy signal.
 """
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
+from .batch import parse_mint_list, run_batch
 from .compare import compare_reports, validate_report
 from .findings import meets_threshold, summarize, validate_findings
 from .report import format_text
 from .scoring import analyze
 
 __all__ = ["__version__", "analyze", "compare_reports", "format_text",
-           "meets_threshold", "summarize", "validate_findings",
-           "validate_report"]
+           "meets_threshold", "parse_mint_list", "run_batch", "summarize",
+           "validate_findings", "validate_report"]
