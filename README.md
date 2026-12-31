@@ -61,6 +61,7 @@ solana-token-screen <MINT> --json > screen-1.json
 solana-token-screen --compare screen-1.json screen-2.json   # what changed?
 solana-token-screen --batch mints.txt            # screen a watchlist
 solana-token-screen --batch mints.txt --batch-format json --fail-on high
+solana-token-screen --history screens/   # trend across saved reports
 ```
 
 ## Findings (machine-readable, two-stage verification)
@@ -156,6 +157,43 @@ See [`examples/mints-sample.txt`](examples/mints-sample.txt) and
 [`examples/batch-sample.txt`](examples/batch-sample.txt) (fictional
 fixture output).
 
+## Screen history (persistent vs flapping findings)
+
+`--compare` diffs two screens; a watchlist re-screened weekly produces
+a directory of them. Point `--history` at that directory (offline,
+grouped by mint, worst current verdict first):
+
+```bash
+solana-token-screen --history screens/ [--history-format json]
+```
+
+Per mint it reports the verdict/score trajectory (worst verdict kept
+visible even when the latest screen is clean), auto-rejects
+ever/current/resolved — a clean latest screen never erases an
+auto-reject that appeared before — and every finding classified by
+persistence across the whole window: `persistent` (every screen),
+`flapping` (appeared/disappeared at least twice — usually a data
+source intermittently unreadable, not a risk resolving; named even
+when the latest streak looks calm), `resolved`, `new`, or `emerging`,
+with present count, latest streak and transition count. Metrics show
+first -> last recorded value with how often they were recorded at all.
+
+The persistent-findings framing follows
+[`BitterSecurity/Decepticon`](https://github.com/BitterSecurity/Decepticon)
+(Apache-2.0; pattern rewritten here, no code adopted, nothing
+offensive run): findings kept across the whole engagement window,
+not dying in a one-shot report.
+
+Fail-closed: every `*.json` file in the directory must be a valid
+report — one corrupt file aborts the history naming the file, because
+silently skipping it would fabricate persistence streaks. Every report
+needs `screened_at` (0.4.0+) to be ordered, and duplicate timestamps
+for one mint are rejected as ambiguous. See
+[`examples/history-sample.txt`](examples/history-sample.txt)
+(fictional fixture: concentration persistent but falling, insider
+networks flapping).
+
+
 Example (USDC mint, for demo purposes only — a stablecoin is not a
 screening target):
 
@@ -210,6 +248,17 @@ that needs IP pinning in a custom opener — out of scope for a
 read-only CLI; the rules above still block every static bypass.
 
 ## Changelog
+
+- **0.6.0 (31 Dec 2026)** — screen history (see above): new
+  `history.py` (directory of saved reports grouped by mint, verdict /
+  score trajectory with worst verdict retained, auto-reject
+  ever/current/resolved, findings classified persistent / flapping /
+  resolved / new / emerging with streaks + transitions, metric
+  first->last with recording count; corrupt file aborts naming it,
+  missing/duplicate `screened_at` rejected), `--history` CLI
+  (text/JSON), fictional history example. Also bumps the duplicated
+  version string in `fetch.py` (User-Agent) to match. Scores and
+  verdicts unchanged. 116 unit tests (16 new), all offline.
 
 - **0.5.0 (26 Dec 2026)** — batch screening (see above): new
   `batch.py` (whole-list preflight with line numbers, duplicate

@@ -6,6 +6,7 @@ Usage:
     python -m solana_token_screen.cli <MINT> --rpc-url https://...
     python -m solana_token_screen.cli --compare BEFORE.json AFTER.json
     python -m solana_token_screen.cli --batch mints.txt [--workers 2]
+    python -m solana_token_screen.cli --history screens/   (saved reports)
 
 Exit code is 0 on a completed screen (even for RED), unless
 ``--fail-on SEVERITY`` is given and a finding meets that severity —
@@ -29,6 +30,8 @@ from .batch import (DEFAULT_WORKERS, MAX_WORKERS, format_batch_json,
 from .compare import (compare_reports, format_compare_json,
                       format_compare_text, load_report)
 from .constants import DEFAULT_RPC_URL
+from .history import (build_history, format_history_json,
+                      format_history_text, load_history_dir)
 from .findings import SEVERITIES, meets_threshold
 from .report import format_json, format_text
 from .scoring import analyze
@@ -77,6 +80,13 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--batch-format", choices=("text", "json"),
                         default="text",
                         help="batch output format (default: text)")
+    parser.add_argument("--history", metavar="DIR", default=None,
+                        help="trend across saved --json reports in DIR "
+                             "(offline; grouped by mint, persistent / "
+                             "flapping findings)")
+    parser.add_argument("--history-format", choices=("text", "json"),
+                        default="text",
+                        help="history output format (default: text)")
     parser.add_argument("--workers", type=int, default=DEFAULT_WORKERS,
                         help="batch concurrency, 1-"
                              f"{MAX_WORKERS} (default: {DEFAULT_WORKERS}; "
@@ -96,8 +106,24 @@ def main(argv: list[str] | None = None) -> int:
 
     if not 1 <= args.workers <= MAX_WORKERS:
         parser.error(f"--workers must be between 1 and {MAX_WORKERS}")
-    if args.batch and (args.mint or args.compare):
-        parser.error("mint, --compare and --batch are mutually exclusive")
+    modes = [bool(args.mint), bool(args.compare), bool(args.batch),
+             bool(args.history)]
+    if sum(modes) > 1:
+        parser.error("mint, --compare, --batch and --history are "
+                     "mutually exclusive")
+    if args.history and args.fail_on:
+        parser.error("--fail-on does not apply to --history (it is a "
+                     "trend report, not a gate)")
+    if args.history:
+        try:
+            history = build_history(load_history_dir(args.history))
+        except ValueError as exc:
+            print(f"error: {exc}", file=sys.stderr)
+            return 1
+        print(format_history_json(history)
+              if args.history_format == "json"
+              else format_history_text(history))
+        return 0
     if args.batch:
         try:
             with open(args.batch, encoding="utf-8") as fh:
@@ -144,8 +170,8 @@ def main(argv: list[str] | None = None) -> int:
               else format_compare_text(diff))
         return 0
     if not args.mint:
-        parser.error("mint is required unless --compare or --batch "
-                     "is given")
+        parser.error("mint is required unless --compare, --batch or "
+                     "--history is given")
 
     stamp = time.strftime("%Y-%m-%d %H:%M %Z", time.localtime())
     try:

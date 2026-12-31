@@ -1,0 +1,15 @@
+SCREEN HISTORY — 4 reports, 1 mint(s)
+
+ExampleMint1111111111111111111111111111111 — 4 screen(s), 2026-12-01T00:00:00+00:00 -> 2026-12-22T00:00:00+00:00
+  VERDICT: YELLOW -> GREEN -> GREEN -> GREEN (worst YELLOW, 1 change(s)) | SCORE: 45 -> 20 -> 35 -> 20 (-25, range 20-45) | DIRECTION: improved
+  AUTO-REJECT ever: none | current: none | resolved: none
+  FINDINGS (4):
+    [new] thin-liquidity — present 1/4, latest streak 1, transitions 1
+    [persistent] holder-concentration — present 4/4, latest streak 4, transitions 0
+    [persistent] lp-lock-unknown — present 4/4, latest streak 4, transitions 0
+    [flapping] insider-networks — present 2/4, latest streak 0, transitions 3
+  METRICS (first -> last recorded):
+    total_holders: 412 -> 704 (+292, recorded 4x)
+    top10_ex_largest_pct: 31.5 -> 19.0 (-12.5, recorded 4x)
+
+A clean latest screen does not erase an auto-reject that appeared before; flapping usually means a data source is intermittently unreadable, not that a risk resolved.
